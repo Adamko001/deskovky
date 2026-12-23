@@ -112,3 +112,7 @@ const out = scored.slice(0, 6).map(({ id, g, sd, like }) => {
 });
 await fs.writeFile("data/recs.json", JSON.stringify({ updated: new Date().toISOString(), items: out }));
 log(`Doporučení: ${out.slice(0, 3).map((x) => x.n).join(", ")}`);
+
+// jak moc která hra sedí k vaší sbírce + hlídač cen
+await fs.writeFile("data/taste.json", JSON.stringify(Object.fromEntries(scored.map((x) => [x.id, Math.round(x.score * 100) / 100]))));
+try { const { buildDeals } = await import("./deals.mjs"); await buildDeals(); } catch (e) { log(`Hlídač cen selhal (${e.message})`); }

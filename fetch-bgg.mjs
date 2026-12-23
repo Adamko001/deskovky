@@ -349,6 +349,11 @@ for (const it of await things([...own.keys()], "Detaily her")) {
 }
 
 if (!games.length) throw new Error("Nepodařilo se načíst žádné detaily her.");
+// Pojistka: neúplná odpověď z BGG nesmí přepsat dobrá data
+try {
+  const prev = JSON.parse(await fs.readFile(OUT, "utf8")).games.length;
+  if (games.length < own.size * 0.9 || (games.length < prev * 0.7 && !process.env.FORCE)) throw Object.assign(new Error(`BGG poslalo jen ${games.length} her (minule ${prev}, ve sbírce ${own.size}). Nechávám poslední dobrá data.`), { stop: 1 });
+} catch (e) { if (e.stop) throw e; }
 // Pojistka: když BGG vrátí jen část dat (výpadek, přetížení), nepřepisovat dobrou sbírku neúplnou.
 try {
   const prev = JSON.parse(await fs.readFile(OUT, "utf8"));
@@ -369,3 +374,10 @@ await fs.writeFile(OUT, JSON.stringify({
 }));
 log(`Nové zmenšené obálky: ${newCovers}`);
 log(`Hotovo: ${games.length} her, ${playsTotal} partií, ${[...expByBase.values()].flat().length} rozšíření → ${OUT}`);
+
+// Vzhled regálu: barvy a tvary obálek → skutečné rozměry krabic → boky krabic
+try {
+  const { buildLook } = await import("./look.mjs"), { buildSizes } = await import("./sizes.mjs");
+  if (games.some((g) => !g.cov) || !(await exists("data/look.json"))) await buildLook();
+  await buildSizes(); await buildLook();
+} catch (e) { log(`Vzhled regálu se nepodařilo připravit (${e.message})`); }

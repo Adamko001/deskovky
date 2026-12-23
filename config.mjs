@@ -170,3 +170,12 @@ export const REC_POOL = [
 ];
 export const REC_MIN_VOTES = 1500;   // minimální počet hodnocení na BGG
 export const REC_MIN_BAYES = 7.0;    // minimální „geek rating“
+
+// Hlídač cen: od jakého hodnocení BGG hry sledovat a jak velká sleva stojí za upozornění.
+export const DEALS = {
+  minRating: 7.2,  // hodnocení na BGG aspoň
+  minVotes: 800,   // aspoň tolik hodnocení, ať to není náhoda
+  newDrop: 0.2,    // nová hra: aspoň o 20 % levnější než obvykle
+  usedDrop: 0.35,  // použitá hra: aspoň o 35 % levnější než obvyklá cena nové
+  minSave: 120,    // a ušetříte aspoň tolik korun
+};
