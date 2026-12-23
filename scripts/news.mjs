@@ -33,7 +33,10 @@ for (const f of NEWS_FEEDS) {
         const cut = title.lastIndexOf(" - ");
         if (cut > 20) { if (!clean(it.source)) source = title.slice(cut + 3); title = title.slice(0, cut); }
       }
-      items.push({ title, url: typeof link === "string" ? link : link.href, source, date, weight: f.weight, feed: f.name, tok: tokens(title) });
+      let perex = clean(it.description || it.summary || it["content:encoded"] || it.content).replace(/\s*(The post|Continue reading|Read more).*$/i, "");
+      if (f.google || perex.toLowerCase().startsWith(title.toLowerCase().slice(0, 30))) perex = "";
+      if (perex.length > 300) perex = perex.slice(0, 300).replace(/[^.!?]*$/, "").trim() || perex.slice(0, 280).replace(/\s+\S*$/, "") + "…";
+      items.push({ title, perex, url: typeof link === "string" ? link : link.href, source, date, weight: f.weight, feed: f.name, tok: tokens(title) });
       n++;
     }
     log(`${f.name}: ${n} zpráv za posledních 7 dní`);
@@ -56,7 +59,10 @@ items.sort((a, b) => b.score - a.score);
 const top = items[0];
 log(`Novinka týdne: „${top.title}“ (${top.source}, skóre ${top.score.toFixed(1)})`);
 let prev = {}; try { prev = JSON.parse(await fs.readFile("data/news.json", "utf8")); } catch {}
-const out = { title: top.title, url: top.url, source: top.source, date: new Date(top.date).toISOString(), picked: new Date().toISOString() };
-if (prev.url === out.url && prev.titleCz) out.titleCz = prev.titleCz;
+// když vítěz nemá perex (Google News), vezmi ho z jiného zdroje o stejném tématu
+let perex = top.perex;
+if (!perex) { const twin = items.find((o) => o !== top && o.perex && [...top.tok].filter((w) => o.tok.has(w)).length >= 2); if (twin) perex = twin.perex; }
+const out = { title: top.title, perex, url: top.url, source: top.source, date: new Date(top.date).toISOString(), picked: new Date().toISOString() };
+if (prev.url === out.url) { if (prev.titleCz) out.titleCz = prev.titleCz; if (prev.perexCz) out.perexCz = prev.perexCz; }
 await fs.mkdir("data", { recursive: true });
 await fs.writeFile("data/news.json", JSON.stringify(out));

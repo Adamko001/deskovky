@@ -152,3 +152,30 @@ export const NEWS_FEEDS = [
   { name: "BoardGameQuest", url: "https://www.boardgamequest.com/feed/", weight: 0.4 },
   { name: "Google News", url: "https://news.google.com/rss/search?q=%22board+game%22+OR+%22tabletop+game%22+when:7d&hl=en-US&gl=US&ceid=US:en", weight: 0.8, google: true },
 ];
+
+// Doporučení ke koupi: hry, ze kterých se vybírá (kromě aktuálně populárních z BGG).
+// Neznámá nebo slabší čísla nevadí, do výběru projdou jen hry s vysokým hodnocením a dost hlasy.
+export const REC_POOL = [
+  174430, 161936, 224517, 167791, 342942, 233078, 291457, 187645, 220308, 12333, 182028, 193738, 169786,
+  173346, 162886, 316554, 115746, 84876, 167355, 237182, 266192, 120677, 205637, 28720, 164928, 124361,
+  3076, 31260, 96848, 199792, 102794, 175914, 183394, 230802, 178900, 68448, 822, 13, 9209, 14996, 148228,
+  163412, 254640, 39856, 98778, 204583, 36218, 312484, 366013, 314040, 324856, 284083, 373106, 350184,
+  285774, 251247, 256916, 247763, 244521, 209010, 216132, 221107, 276025, 266810, 233867, 262712, 295770,
+  318977, 300531, 291453, 283155, 281259, 329839, 170216, 205059, 180263, 157354, 170042, 126163, 146021,
+  72125, 246900, 199561, 225694, 181304, 155821, 161533, 184267, 192135, 239188, 128882, 188834, 150376,
+  140620, 159675, 201808, 271320, 359871, 397598, 371942, 341169, 263918, 230802, 295486, 240980, 39463,
+  31481, 199792, 171623, 185343, 236457, 232043, 266507, 253344, 269385, 245638, 180974, 25613, 2651,
+  521, 30549, 40834, 54043, 70323, 93, 18602, 27225, 35677, 110327, 121921, 131357, 132531, 146652,
+  147020, 148949, 157969, 163068, 172386, 177736, 191189, 194655, 197376, 200680, 203993, 227224, 229853,
+];
+export const REC_MIN_VOTES = 1500;   // minimální počet hodnocení na BGG
+export const REC_MIN_BAYES = 7.0;    // minimální „geek rating“
+
+// Hlídač cen: od jakého hodnocení BGG hry sledovat a jak velká sleva stojí za upozornění.
+export const DEALS = {
+  minRating: 7.2,  // hodnocení na BGG aspoň
+  minVotes: 800,   // aspoň tolik hodnocení, ať to není náhoda
+  newDrop: 0.2,    // nová hra: aspoň o 20 % levnější než obvykle
+  usedDrop: 0.35,  // použitá hra: aspoň o 35 % levnější než obvyklá cena nové
+  minSave: 120,    // a ušetříte aspoň tolik korun
+};

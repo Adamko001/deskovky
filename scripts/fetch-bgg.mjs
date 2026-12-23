@@ -157,7 +157,7 @@ async function things(ids, label) {
 
 // ------------------------------------------------------------------ kolekce
 log(`Stahuji kolekci uživatele ${USER}…`);
-const colUrl = `${API}/collection?username=${encodeURIComponent(USER)}&stats=1&excludesubtype=boardgameexpansion${CFG.ONLY_OWNED ? "&own=1" : ""}`;
+const colUrl = `${API}/collection?username=${encodeURIComponent(USER)}&stats=1&showprivate=1&excludesubtype=boardgameexpansion${CFG.ONLY_OWNED ? "&own=1" : ""}`;
 const col = parse(await get(colUrl, "Kolekce"));
 const colItems = arr(col.items?.item).filter((i) => i.subtype === "boardgame");
 if (!colItems.length) throw new Error(`Kolekce ${USER} je prázdná nebo neveřejná. Zkontroluj, že máš hry označené jako „Own“.`);
@@ -173,15 +173,36 @@ for (const it of colItems) {
     wp: it.status?.wanttoplay === "1",
     note: decode(txt(it.comment)).replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, "").trim(),
     colName: decode(txt(arr(it.name)[0])),
+    // soukromé údaje z BGG (cena, datum pořízení) – BGG je vrací jen pokud to účet povolí
+    price: num(it.privateinfo?.pricepaid) || null,
+    cur: it.privateinfo?.pp_currency || "",
+    acqBgg: /^\d{4}-\d{2}-\d{2}$/.test(it.privateinfo?.acquisitiondate || "") ? it.privateinfo.acquisitiondate : "",
   };
   const prev = own.get(id);
   if (!prev) own.set(id, entry);
   else {
     prev.pl = Math.max(prev.pl, entry.pl); prev.ci = Math.min(prev.ci || entry.ci, entry.ci || prev.ci);
     prev.my = prev.my ?? entry.my; prev.wp = prev.wp || entry.wp; prev.note = prev.note || entry.note;
+    prev.price = prev.price || entry.price; prev.cur = prev.cur || entry.cur; prev.acqBgg = prev.acqBgg || entry.acqBgg;
   }
 }
 log(`V kolekci je ${own.size} her.`);
+
+// ------------------------------------------------------------------ kdy hra přibyla do sbírky
+// Web si pamatuje den, kdy hru poprvé uviděl ve sbírce. Pro hry, které tam byly už při prvním
+// spuštění, se použije datum z BGG (pořízení, nebo poslední úprava záznamu) a označí se jako přibližné.
+const HIST = "data/history.json";
+let history = {};
+try { history = JSON.parse(await fs.readFile(HIST, "utf8")); } catch {}
+const firstRun = !Object.keys(history).length;
+const today = new Date().toISOString().slice(0, 10);
+let newlyAdded = 0;
+for (const [id, e] of own) {
+  const h = history[id];
+  if (e.acqBgg) history[id] = { d: e.acqBgg, x: 0 };
+  else if (!h) { history[id] = firstRun ? { d: e.add || today, x: 1 } : { d: today, x: 0 }; if (!firstRun) newlyAdded++; }
+}
+if (newlyAdded) log(`Nově ve sbírce: ${newlyAdded}`);
 
 // ------------------------------------------------------------------ partie
 const playStats = new Map(); // id -> {lp, who: Map(name -> {p,w})}
@@ -239,6 +260,30 @@ try {
   log(`Rozšíření se nepodařilo načíst (${e.message}). Pokračuji bez nich.`);
 }
 
+// ------------------------------------------------------------------ wishlist
+const PRIO = { 1: "Musím mít", 2: "Moc chci", 3: "Chtěl bych", 4: "Zvažuji", 5: "Nekupovat" };
+let wishlist = [];
+try {
+  await sleep(PAUSE);
+  const w = parse(await get(`${API}/collection?username=${encodeURIComponent(USER)}&wishlist=1&stats=1&excludesubtype=boardgameexpansion`, "Wishlist"));
+  const seen = new Set();
+  for (const it of arr(w.items?.item)) {
+    const id = +it.objectid; if (seen.has(id) || own.has(id)) continue; seen.add(id);
+    const rank = arr(it.stats?.rating?.ranks?.rank).find((r) => r.name === "boardgame");
+    const pr = +it.status?.wishlistpriority || 3;
+    wishlist.push({
+      id, n: decode(txt(arr(it.name)[0])), y: +txt(it.yearpublished) || 0, th: it.thumbnail || "",
+      pr, prl: PRIO[pr] || "", r: Math.round((num(it.stats?.rating?.average) || 0) * 100) / 100,
+      rk: rank && /^\d+$/.test(rank.value) ? +rank.value : null,
+      p: [+it.stats?.minplayers || 0, +it.stats?.maxplayers || 0], t: +it.stats?.playingtime || 0,
+      note: decode(txt(it.wishlistcomment || it.comment)).replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, "").trim(),
+      since: String(it.status?.lastmodified || "").slice(0, 10),
+    });
+  }
+  wishlist.sort((a, b) => a.pr - b.pr || (a.rk || 1e6) - (b.rk || 1e6));
+  log(`Wishlist: ${wishlist.length} her`);
+} catch (e) { log(`Wishlist se nepodařilo načíst (${e.message}).`); }
+
 // ------------------------------------------------------------------ detaily her
 let cache = new Map();
 try {
@@ -248,6 +293,8 @@ try {
 
 await sleep(PAUSE);
 const games = [];
+const rawProfile = [];
+const ratings0 = (it) => it.statistics?.ratings || {};
 let newCovers = 0;
 for (const it of await things([...own.keys()], "Detaily her")) {
   const id = +it.id;
@@ -260,6 +307,7 @@ for (const it of await things([...own.keys()], "Detaily her")) {
   const lv = (type) => links.filter((l) => l.type === type).map((l) => decode(l.value));
   const cats = lv("boardgamecategory").filter((c) => !CFG.HIDE_CATEGORIES.includes(c)).map((c) => CFG.CATEGORIES[c] || c);
   const mechs = lv("boardgamemechanic");
+  rawProfile.push({ id, m: mechs, c: lv("boardgamecategory"), d: lv("boardgamedesigner"), w: num(ratings0(it).averageweight) || 0, pl: mine.pl, my: mine.my, n: null });
   const style = [...new Set(mechs.map((m) => CFG.STYLE[m]).filter(Boolean))];
   const minP = num(it.minplayers) || 1, maxP = Math.max(num(it.maxplayers) || minP, minP);
   const minT = num(it.minplaytime) || num(it.playingtime) || 0;
@@ -293,17 +341,43 @@ for (const it of await things([...own.keys()], "Detaily her")) {
     img, cov, th: it.thumbnail || "", col: colr, best, rec,
     pl: mine.pl, my: mine.my, ci: mine.ci, add: mine.add, wp: mine.wp, note: mine.note,
     lp: ps?.lp || "", who: ps ? topWho(ps.who) : [],
+    acq: history[id]?.d || "", acqX: history[id]?.x ? 1 : 0,
+    ...(mine.price ? { price: mine.price, cur: mine.cur || "CZK" } : {}),
     exp: (expByBase.get(id) || []).sort((a, b) => a.y - b.y),
     cz, d: shortDesc(it.description),
   });
 }
 
 if (!games.length) throw new Error("Nepodařilo se načíst žádné detaily her.");
+// Pojistka: neúplná odpověď z BGG nesmí přepsat dobrá data
+try {
+  const prev = JSON.parse(await fs.readFile(OUT, "utf8")).games.length;
+  if (games.length < own.size * 0.9 || (games.length < prev * 0.7 && !process.env.FORCE)) throw Object.assign(new Error(`BGG poslalo jen ${games.length} her (minule ${prev}, ve sbírce ${own.size}). Nechávám poslední dobrá data.`), { stop: 1 });
+} catch (e) { if (e.stop) throw e; }
+// Pojistka: když BGG vrátí jen část dat (výpadek, přetížení), nepřepisovat dobrou sbírku neúplnou.
+try {
+  const prev = JSON.parse(await fs.readFile(OUT, "utf8"));
+  const before = prev.games?.length || 0;
+  if (before >= 10 && games.length < before * 0.6 && games.length < own.size * 0.9) {
+    throw new Error(`BGG vrátil jen ${games.length} her z ${own.size} (dřív ${before}). Ponechávám včerejší data, zkusí se to zítra znovu.`);
+  }
+} catch (e) { if (e.code !== "ENOENT" && !(e instanceof SyntaxError)) throw e; }
 games.sort((a, b) => a.n.localeCompare(b.n, "cs"));
 await fs.mkdir("data", { recursive: true });
+await fs.writeFile(HIST, JSON.stringify(history));
+await fs.writeFile("data/wishlist.json", JSON.stringify({ updated: new Date().toISOString(), items: wishlist }));
+// surová data pro doporučení (mechaniky a kategorie v originále)
+await fs.writeFile("data/profile.json", JSON.stringify(rawProfile));
 await fs.writeFile(OUT, JSON.stringify({
   updated: new Date().toISOString(), user: USER, count: games.length,
   plays: playsTotal, leaders: topWho(allWho, 8), games,
 }));
 log(`Nové zmenšené obálky: ${newCovers}`);
 log(`Hotovo: ${games.length} her, ${playsTotal} partií, ${[...expByBase.values()].flat().length} rozšíření → ${OUT}`);
+
+// Vzhled regálu: barvy a tvary obálek → skutečné rozměry krabic → boky krabic
+try {
+  const { buildLook } = await import("./look.mjs"), { buildSizes } = await import("./sizes.mjs");
+  if (games.some((g) => !g.cov) || !(await exists("data/look.json"))) await buildLook();
+  await buildSizes(); await buildLook();
+} catch (e) { log(`Vzhled regálu se nepodařilo připravit (${e.message})`); }
