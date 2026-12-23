@@ -77,7 +77,10 @@ try {
 
 // 2) popisy her (nejdřív ty nejhranější)
 const data = JSON.parse(await fs.readFile("data/games.json", "utf8"));
-const todo = data.games.filter((g) => g.d && cache[g.id]?.h !== hash(g.d)).sort((a, b) => (b.pl || 0) - (a.pl || 0) || (b.r || 0) - (a.r || 0));
+// Hry s vlastním českým popisem (data/popisy.json) se nepřekládají, limit zbude na nové přírůstky.
+let own = {};
+try { own = JSON.parse(await fs.readFile("data/popisy.json", "utf8")); } catch {}
+const todo = data.games.filter((g) => g.d && !own[g.id] && cache[g.id]?.h !== hash(g.d)).sort((a, b) => (b.pl || 0) - (a.pl || 0) || (b.r || 0) - (a.r || 0));
 log(`Popisů k překladu: ${todo.length}`);
 try {
   const step = KEY ? 20 : 1;

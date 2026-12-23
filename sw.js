@@ -1,7 +1,7 @@
 // Deskovky – offline režim a rychlé načítání
-const V = "dk-v14";
+const V = "dk-v15";
 const IMG = "dk-img-v2";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "data/look.json", "data/sizes.json",
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "data/look.json", "data/sizes.json", "data/popisy.json", "data/pravidla.json",
   ...["anybody", "onest"].flatMap((f) => [`data/fonts/${f}-latin.woff2`, `data/fonts/${f}-latin-ext.woff2`])];
 
 self.addEventListener("install", (e) => {
