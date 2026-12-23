@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Deskovky</title>
-<meta name="dk-build" content="6">
+<meta name="dk-build" content="7">
 <meta name="claude:search" content="Sbírka deskových her jako skutečný regál: krabice stojí na policích a filtrují se větou podle počtu hráčů, času a nálady. Umí naplánovat herní večer, nechat skupinu hlasovat, počítat body, měřit tahy, házet kostkami a ukázat mezery ve sbírce. Modrá stěna, březové police, barevné hřbety. Board game shelf, collection browser, game night planner.">
 <meta name="description" content="Naše deskovky na jednom regálu. Vyberte podle počtu hráčů, času a nálady, naplánujte herní večer a počítejte body.">
 <meta name="theme-color" content="#2740cf">
@@ -430,7 +430,7 @@ function drawRack(){
    c.end=px}
   cells.push(c)}
  const rows=Math.max(1,Math.ceil(cells.length/cols)),n=rows*cols;let html="";const lb=SORT[S.sort][3];let th0=0;
- if(top.length){let x=F/k+1,row=0;for(const g of top){const l=long(g),d=sz(g)[2];if(x+l>W/k-1){x=F/k+1;row+=th0;}put.set(g.id,{x:x*k,y:-(row+d)*k,w:Math.min(l*k,W-2*F-k),h:d*k,flat:1});x+=l+2;th0=Math.max(th0,row+d)}}
+ if(top.length){/* co se nevejde dovnitř, leží nahoře: největší dole, další vždy přímo na nejnižší hromádce */const M=[];let nx=F/k+1;for(const g of top.sort((a,b)=>long(b)-long(a))){const l=long(g),d=sz(g)[2];let c;if(!M.length||nx+l<=W/k-1){M.push(c={x:nx,w:l,h:0});nx+=l+2}else c=M.reduce((a,b)=>b.h<a.h?b:a);c.h+=d;put.set(g.id,{x:(c.x+(c.w-l)/2)*k,y:-c.h*k,w:Math.min(l*k,W-2*F-k),h:d*k,flat:1})}th0=Math.max(...M.map(c=>c.h))}
  R.style.marginTop=top.length?th0*k+6+"px":"";
  for(let i=0;i<n;i++){const c=cells[i],X=F+(i%cols)*(cw+gap),Y=F+Math.floor(i/cols)*(H+PLK);let sp="";if(c&&!face){const a=lb(c.a),b=lb(c.b);sp=`<span>${esc(a===b?a:a+" – "+b)}</span>`}
   const free=c?.end?CELL-c.end:CELL,prop=c&&i===cells.length-1&&!face&&free>15||!c&&i===cells.length&&!(cells.at(-1)?.end<CELL-15)?`<div class="prop" style="--m:${3.4*k}px">${[1,3,2].map(v=>`<svg style="color:var(--p${v})"><use href="#meeple"/></svg>`).join("")}</div>`:"";
